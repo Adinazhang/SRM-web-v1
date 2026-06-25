@@ -1,0 +1,1411 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>马上发商家系统 - 结算单列表</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* 自定义侧边栏水印背景 */
+        .sidebar-watermark {
+            position: relative;
+            background-color: #1a2035; /* 深色背景 */
+        }
+        .sidebar-watermark::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' version='1.1' height='80px' width='120px'><text transform='translate(10, 60) rotate(-30)' fill='rgba(255,255,255,0.04)' font-size='16' font-family='sans-serif' font-weight='bold'>qa环境</text></svg>");
+            background-repeat: repeat;
+            pointer-events: none; /* 防止遮挡点击事件 */
+            z-index: 0;
+        }
+        /* 保证侧边栏内容在水印之上 */
+        .sidebar-content {
+            position: relative;
+            z-index: 1;
+        }
+
+        /* 隐藏原生滚动条并自定义表格横向滚动条 */
+        .custom-scrollbar::-webkit-scrollbar {
+            height: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #9ca3af;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #6b7280;
+        }
+
+        /* 自定义复选框样式 */
+        .custom-checkbox {
+            appearance: none;
+            background-color: #fff;
+            margin: 0;
+            font: inherit;
+            color: currentColor;
+            width: 1.15em;
+            height: 1.15em;
+            border: 1px solid #d1d5db;
+            border-radius: 0.15em;
+            display: grid;
+            place-content: center;
+        }
+        .custom-checkbox::before {
+            content: "";
+            width: 0.65em;
+            height: 0.65em;
+            transform: scale(0);
+            transition: 120ms transform ease-in-out;
+            box-shadow: inset 1em 1em #1890ff;
+            background-color: #1890ff;
+            transform-origin: center;
+            clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+        }
+        .custom-checkbox:checked::before {
+            transform: scale(1);
+        }
+        
+        /* 自定义粗横向滚动条 (详情页使用) */
+        .custom-thick-scrollbar::-webkit-scrollbar {
+            height: 12px;
+        }
+        .custom-thick-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 6px;
+        }
+        .custom-thick-scrollbar::-webkit-scrollbar-thumb {
+            background: #737373;
+            border-radius: 6px;
+            border: 2px solid #f1f1f1;
+        }
+        .custom-thick-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #525252;
+        }
+
+        /* 全局字体调整 */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+        }
+    </style>
+</head>
+<body class="bg-[#f0f2f5] text-[13px] text-gray-700 h-screen flex overflow-hidden">
+
+    <!-- 左侧菜单栏 -->
+    <aside class="w-[200px] sidebar-watermark flex flex-col flex-shrink-0">
+        <div class="sidebar-content h-full flex flex-col">
+            <!-- Logo -->
+            <div class="h-14 flex items-center px-4 text-white font-bold text-base border-b border-gray-700">
+                <i class="fa-solid fa-star text-[#faad14] text-xl mr-2"></i>
+                <span class="flex-1 tracking-wider">马上发商家系统</span>
+                <i class="fa-solid fa-angles-left text-gray-400 text-sm cursor-pointer hover:text-white"></i>
+            </div>
+
+            <!-- 菜单列表 -->
+            <div class="flex-1 overflow-y-auto py-2 text-[#a6b0c3]">
+                
+                <!-- 发货管理 -->
+                <div class="mb-1">
+                    <div id="menu-group-delivery" onclick="toggleMenuGroup('delivery')" class="flex items-center justify-between px-5 py-3 hover:text-white cursor-pointer transition-colors">
+                        <div class="flex items-center">
+                            <i class="fa-solid fa-box w-5 text-center mr-2"></i>
+                            <span>发货管理</span>
+                        </div>
+                        <i id="menu-arrow-delivery" class="fa-solid fa-angle-up text-xs"></i>
+                    </div>
+                    <!-- 子菜单 -->
+                    <div id="submenu-delivery" class="flex flex-col">
+                        <a href="#" class="pl-12 py-2.5 hover:text-white transition-colors">待接单列表</a>
+                        <a id="menu-pending-shipment" href="javascript:void(0);" onclick="showPendingShipmentList()" class="pl-12 py-2.5 hover:text-white transition-colors">待发货列表</a>
+                        <a id="menu-shipment-order-list" href="javascript:void(0);" onclick="showShipmentOrderList()" class="pl-12 py-2.5 hover:text-white transition-colors">发货单列表</a>
+                        <a href="#" class="pl-12 py-2.5 hover:text-white transition-colors">装箱单列表</a>
+                    </div>
+                </div>
+
+                <!-- 订单管理 -->
+                <div class="mb-1">
+                    <div class="flex items-center justify-between px-5 py-3 hover:text-white cursor-pointer transition-colors">
+                        <div class="flex items-center">
+                            <i class="fa-solid fa-clipboard-list w-5 text-center mr-2"></i>
+                            <span>订单管理</span>
+                        </div>
+                        <i class="fa-solid fa-angle-down text-xs"></i>
+                    </div>
+                </div>
+
+                <!-- 财务管理 (展开状态) -->
+                <div class="mb-1">
+                    <div id="menu-group-finance" onclick="toggleMenuGroup('finance')" class="flex items-center justify-between px-5 py-3 text-white cursor-pointer transition-colors">
+                        <div class="flex items-center">
+                            <i class="fa-solid fa-file-invoice-dollar w-5 text-center mr-2"></i>
+                            <span>财务管理</span>
+                        </div>
+                        <i id="menu-arrow-finance" class="fa-solid fa-angle-up text-xs"></i>
+                    </div>
+                    <!-- 子菜单 -->
+                    <div id="submenu-finance" class="flex flex-col">
+                        <!-- 选中状态 -->
+                        <a id="menu-settlement-list" href="javascript:void(0);" onclick="showSettlementList()" class="pl-12 py-2.5 bg-[#1890ff] text-white transition-colors">结算单列表</a>
+                        <a href="#" class="pl-12 py-2.5 hover:text-white transition-colors">请款单列表</a>
+                    </div>
+                </div>
+
+                <!-- 质量管理 -->
+                <div class="mb-1">
+                    <div class="flex items-center justify-between px-5 py-3 hover:text-white cursor-pointer transition-colors">
+                        <div class="flex items-center">
+                            <i class="fa-solid fa-shield-halved w-5 text-center mr-2"></i>
+                            <span>质量管理</span>
+                        </div>
+                        <i class="fa-solid fa-angle-down text-xs"></i>
+                    </div>
+                </div>
+
+                <!-- 底版管理 -->
+                <div class="mb-1">
+                    <div class="flex items-center justify-between px-5 py-3 hover:text-white cursor-pointer transition-colors">
+                        <div class="flex items-center">
+                            <i class="fa-solid fa-layer-group w-5 text-center mr-2"></i>
+                            <span>底版管理</span>
+                        </div>
+                        <i class="fa-solid fa-angle-down text-xs"></i>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </aside>
+
+    <!-- 右侧主体内容 -->
+    <main class="flex-1 flex flex-col overflow-hidden">
+        
+        <!-- 顶部 Header -->
+        <header class="h-14 bg-white shadow-sm flex items-center justify-between px-6 flex-shrink-0 z-10">
+            <!-- 面包屑 -->
+        <div class="flex items-center text-sm">
+            <div class="bg-[#1890ff] w-6 h-6 rounded flex items-center justify-center text-white mr-3">
+                <i class="fa-solid fa-yen-sign text-xs"></i>
+            </div>
+            <span id="breadcrumb-parent" class="text-gray-400">财务管理</span>
+            <span class="text-gray-400 mx-1">/</span>
+            <span id="breadcrumb-current" class="text-gray-800 font-medium">结算单列表</span>
+        </div>
+
+        <!-- 用户信息 -->
+            <div class="flex items-center space-x-3 text-sm">
+                <img src="https://ui-avatars.com/api/?name=adina&background=random&rounded=true&size=32" alt="Avatar" class="w-8 h-8 rounded-full">
+                <span class="text-gray-600">你好，adina <span class="text-gray-300 mx-1">|</span></span>
+                <span class="text-[#1890ff] border border-[#1890ff] px-1.5 py-0.5 rounded text-xs">已入驻 <i class="fa-solid fa-caret-down ml-1"></i></span>
+            </div>
+        </header>
+
+    <!-- 页面内容区域 (列表页) -->
+    <div id="listView" class="flex-1 overflow-y-auto p-4">
+        
+        <!-- 搜索过滤卡片 -->
+        <div class="bg-white rounded p-5 mb-4 shadow-sm">
+                <div class="grid grid-cols-3 gap-y-4 gap-x-8">
+                    
+                    <!-- 行 1 -->
+                    <div class="flex items-center">
+                        <label class="w-20 text-right mr-4 text-gray-500">结算单号</label>
+                        <input type="text" placeholder="结算单号" class="flex-1 border border-gray-200 rounded px-3 py-1.5 focus:outline-none focus:border-[#1890ff] focus:ring-1 focus:ring-[#1890ff] transition-colors placeholder-gray-300">
+                    </div>
+                    <div class="flex items-center">
+                        <label class="w-20 text-right mr-4 text-gray-500">发货单号</label>
+                        <input type="text" placeholder="发货单号" class="flex-1 border border-gray-200 rounded px-3 py-1.5 focus:outline-none focus:border-[#1890ff] focus:ring-1 focus:ring-[#1890ff] transition-colors placeholder-gray-300">
+                    </div>
+                    <div class="flex items-center">
+                        <label class="w-20 text-right mr-4 text-gray-500">账期时间</label>
+                        <div class="flex-1 flex items-center border border-gray-200 rounded px-3 py-1.5 bg-white">
+                            <i class="fa-regular fa-calendar text-gray-300 mr-2"></i>
+                            <input type="text" placeholder="开始日期" class="w-full outline-none text-gray-600 placeholder-gray-300 bg-transparent">
+                            <span class="text-gray-300 mx-2">-</span>
+                            <input type="text" placeholder="结束日期" class="w-full outline-none text-gray-600 placeholder-gray-300 bg-transparent">
+                        </div>
+                    </div>
+
+                    <!-- 行 2 -->
+                    <div class="flex items-center">
+                        <label class="w-20 text-right mr-4 text-gray-500">状态</label>
+                        <div class="flex-1 relative">
+                            <select class="w-full border border-gray-200 rounded px-3 py-1.5 appearance-none focus:outline-none focus:border-[#1890ff] text-gray-400 bg-white cursor-pointer">
+                                <option value="" disabled selected>请选择</option>
+                                <option value="1">待商家确认</option>
+                                <option value="2">已结算</option>
+                            </select>
+                            <i class="fa-solid fa-angle-down absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-300 pointer-events-none"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-center">
+                        <label class="w-20 text-right mr-4 text-gray-500">结算单类型</label>
+                        <div class="flex-1 relative">
+                            <select class="w-full border border-gray-200 rounded px-3 py-1.5 appearance-none focus:outline-none focus:border-[#1890ff] text-gray-400 bg-white cursor-pointer">
+                                <option value="" disabled selected>请选择</option>
+                                <option value="1">结算单</option>
+                            </select>
+                            <i class="fa-solid fa-angle-down absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-300 pointer-events-none"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-center">
+                        <label class="w-20 text-right mr-4 text-gray-500">公司主体</label>
+                        <div class="flex-1 relative">
+                            <select class="w-full border border-gray-200 rounded px-3 py-1.5 appearance-none focus:outline-none focus:border-[#1890ff] text-gray-400 bg-white cursor-pointer">
+                                <option value="" disabled selected>请选择</option>
+                            </select>
+                            <i class="fa-solid fa-angle-down absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-300 pointer-events-none"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 搜索按钮行 -->
+                <div class="mt-4 pl-24 flex space-x-2">
+                    <button class="bg-[#e6f7ff] text-[#1890ff] border border-[#91d5ff] px-4 py-1.5 rounded hover:bg-[#bae7ff] transition-colors flex items-center">
+                        <i class="fa-solid fa-magnifying-glass mr-1 text-xs"></i> 搜索
+                    </button>
+                    <button class="bg-white border border-gray-300 text-gray-600 px-4 py-1.5 rounded hover:border-gray-400 transition-colors flex items-center">
+                        <i class="fa-solid fa-rotate-right mr-1 text-xs"></i> 重置
+                    </button>
+                </div>
+            </div>
+
+            <!-- 动作按钮 -->
+            <div class="mb-4 flex items-center">
+                <button class="bg-[#8cc8ff] text-white px-4 py-1.5 rounded cursor-not-allowed border border-[#8cc8ff]">
+                    确认结算
+                </button>
+                <i class="fa-solid fa-circle-info text-gray-400 ml-2 cursor-help" title="选择结算单后可操作"></i>
+            </div>
+
+            <!-- 数据表格区域 -->
+            <div class="bg-white rounded shadow-sm">
+                <div class="overflow-x-auto custom-scrollbar pb-2">
+                    <table class="w-full min-w-[1200px] text-left border-collapse">
+                        <thead class="bg-[#fafafa] text-gray-600">
+                            <tr>
+                                <th class="py-3 px-4 w-12 border-b border-gray-100 font-medium">
+                                    <input type="checkbox" class="custom-checkbox">
+                                </th>
+                                <th class="py-3 px-4 border-b border-gray-100 font-medium">结算单号</th>
+                                <th class="py-3 px-4 border-b border-gray-100 font-medium w-[200px]">公司主体</th>
+                                <th class="py-3 px-4 border-b border-gray-100 font-medium">币种</th>
+                                <th class="py-3 px-4 border-b border-gray-100 font-medium">结算金额</th>
+                                <th class="py-3 px-4 border-b border-gray-100 font-medium">结算单类型</th>
+                                <th class="py-3 px-4 border-b border-gray-100 font-medium">款项类型</th>
+                                <th class="py-3 px-4 border-b border-gray-100 font-medium">备注</th>
+                                <th class="py-3 px-4 border-b border-gray-100 font-medium">附件</th>
+                                <th class="py-3 px-4 border-b border-gray-100 font-medium">状态</th>
+                                <th class="py-3 px-4 border-b border-gray-100 font-medium">关联请款单号</th>
+                                <th class="py-3 px-4 border-b border-gray-100 font-medium text-center w-24">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-gray-600">
+                            <!-- 数据行 1 -->
+                        <tr class="hover:bg-blue-50/50 transition-colors border-b border-gray-100">
+                            <td class="py-4 px-4 align-top">
+                                <input type="checkbox" class="custom-checkbox">
+                            </td>
+                            <td class="py-4 px-4 align-top">
+                                <a href="javascript:void(0);" onclick="showDetail('J20251107000006')" class="text-[#1890ff] hover:underline block w-24 break-all">J20251107000006</a>
+                            </td>
+                            <td class="py-4 px-4 align-top leading-tight">STARLINK TECHNOLOGY CO., LIMITED</td>
+                                <td class="py-4 px-4 align-top">美元</td>
+                                <td class="py-4 px-4 align-top">1,200</td>
+                                <td class="py-4 px-4 align-top">结算单</td>
+                                <td class="py-4 px-4 align-top"></td>
+                                <td class="py-4 px-4 align-top"></td>
+                                <td class="py-4 px-4 align-top">无</td>
+                                <td class="py-4 px-4 align-top">待商家确认</td>
+                                <td class="py-4 px-4 align-top"></td>
+                                <td class="py-4 px-4 align-top text-center border-l border-gray-100">
+                                    <a href="#" class="text-[#1890ff] hover:underline">导出</a>
+                                </td>
+                            </tr>
+                            <!-- 数据行 2 -->
+                        <tr class="hover:bg-blue-50/50 transition-colors border-b border-gray-100">
+                            <td class="py-4 px-4 align-top">
+                                <input type="checkbox" class="custom-checkbox">
+                            </td>
+                            <td class="py-4 px-4 align-top">
+                                <a href="javascript:void(0);" onclick="showDetail('J20251107000005')" class="text-[#1890ff] hover:underline block w-24 break-all">J20251107000005</a>
+                            </td>
+                            <td class="py-4 px-4 align-top leading-tight">深圳斯达领科技有限公司</td>
+                                <td class="py-4 px-4 align-top">美元</td>
+                                <td class="py-4 px-4 align-top">2,910</td>
+                                <td class="py-4 px-4 align-top">结算单</td>
+                                <td class="py-4 px-4 align-top"></td>
+                                <td class="py-4 px-4 align-top"></td>
+                                <td class="py-4 px-4 align-top">无</td>
+                                <td class="py-4 px-4 align-top">已结算</td>
+                                <td class="py-4 px-4 align-top text-gray-500 w-32 break-all">F20260310000005</td>
+                                <td class="py-4 px-4 align-top text-center border-l border-gray-100">
+                                    <a href="#" class="text-[#1890ff] hover:underline">导出</a>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- 分页器 -->
+                <div class="flex justify-center items-center py-4 text-gray-500 bg-white">
+                    <span class="mr-4">共 2 条</span>
+                    <div class="relative mr-4">
+                        <select class="border border-gray-200 rounded px-3 py-1 text-sm appearance-none focus:outline-none focus:border-[#1890ff] bg-white cursor-pointer pr-8">
+                            <option>10条/页</option>
+                            <option>20条/页</option>
+                            <option>50条/页</option>
+                        </select>
+                        <i class="fa-solid fa-angle-down absolute right-2.5 top-1/2 transform -translate-y-1/2 text-gray-400 text-xs pointer-events-none"></i>
+                    </div>
+                    
+                    <div class="flex items-center space-x-1 mr-4">
+                        <button class="w-7 h-7 flex items-center justify-center border border-gray-200 rounded text-gray-300 cursor-not-allowed bg-gray-50 hover:border-gray-300">
+                            <i class="fa-solid fa-angle-left text-xs"></i>
+                        </button>
+                        <button class="w-7 h-7 flex items-center justify-center border border-[#1890ff] bg-[#1890ff] text-white rounded font-medium">
+                            1
+                        </button>
+                        <button class="w-7 h-7 flex items-center justify-center border border-gray-200 rounded text-gray-300 cursor-not-allowed bg-gray-50 hover:border-gray-300">
+                            <i class="fa-solid fa-angle-right text-xs"></i>
+                        </button>
+                    </div>
+
+                    <div class="flex items-center">
+                    前往 <input type="text" value="1" class="w-10 text-center border border-gray-200 rounded mx-2 py-1 focus:outline-none focus:border-[#1890ff]"> 页
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- 页面内容区域 (待发货列表页) -->
+    <div id="pendingShipmentView" class="flex-1 overflow-y-auto p-4 hidden">
+        <!-- 搜索过滤卡片 -->
+        <div class="bg-white rounded p-5 mb-4 shadow-sm">
+            <div class="grid grid-cols-3 gap-y-4 gap-x-8">
+                <div class="flex items-center">
+                    <label class="w-24 text-right mr-4 text-gray-500">生产订单号</label>
+                    <div class="flex-1 flex">
+                        <input type="text" placeholder="请输入生产订单号" class="w-full border border-r-0 border-gray-200 rounded-l px-3 py-1.5 focus:outline-none focus:border-[#1890ff] transition-colors placeholder-gray-300">
+                        <button class="w-14 border border-gray-200 rounded-r bg-[#f5f7fa] text-gray-500 hover:text-[#1890ff] transition-colors">批量</button>
+                    </div>
+                </div>
+                <div class="flex items-center">
+                    <label class="w-24 text-right mr-4 text-gray-500">SKU编码</label>
+                    <div class="flex-1 flex">
+                        <input type="text" placeholder="请输入SKU编码" class="w-full border border-r-0 border-gray-200 rounded-l px-3 py-1.5 focus:outline-none focus:border-[#1890ff] transition-colors placeholder-gray-300">
+                        <button class="w-14 border border-gray-200 rounded-r bg-[#f5f7fa] text-gray-500 hover:text-[#1890ff] transition-colors">批量</button>
+                    </div>
+                </div>
+                <div class="flex items-center">
+                    <label class="w-24 text-right mr-4 text-gray-500">UPC编码</label>
+                    <div class="flex-1 flex">
+                        <input type="text" placeholder="请输入UPC编码" class="w-full border border-r-0 border-gray-200 rounded-l px-3 py-1.5 focus:outline-none focus:border-[#1890ff] transition-colors placeholder-gray-300">
+                        <button class="w-14 border border-gray-200 rounded-r bg-[#f5f7fa] text-gray-500 hover:text-[#1890ff] transition-colors">批量</button>
+                    </div>
+                </div>
+                <div class="flex items-center">
+                    <label class="w-24 text-right mr-4 text-gray-500">商品名称</label>
+                    <input type="text" placeholder="商品名称" class="flex-1 border border-gray-200 rounded px-3 py-1.5 focus:outline-none focus:border-[#1890ff] focus:ring-1 focus:ring-[#1890ff] transition-colors placeholder-gray-300">
+                </div>
+                <div class="flex items-center">
+                    <label class="w-24 text-right mr-4 text-gray-500">下单时间</label>
+                    <div class="flex-1 flex items-center border border-gray-200 rounded px-3 py-1.5 bg-white">
+                        <i class="fa-regular fa-calendar text-gray-300 mr-2"></i>
+                        <input type="text" placeholder="开始日期" class="w-full outline-none text-gray-600 placeholder-gray-300 bg-transparent">
+                        <span class="text-gray-400 mx-2">-</span>
+                        <input type="text" placeholder="结束日期" class="w-full outline-none text-gray-600 placeholder-gray-300 bg-transparent">
+                    </div>
+                </div>
+                <div class="flex items-center">
+                    <label class="w-24 text-right mr-4 text-gray-500">快返单</label>
+                    <div class="flex-1 relative">
+                        <select class="w-full border border-gray-200 rounded px-3 py-1.5 appearance-none focus:outline-none focus:border-[#1890ff] text-gray-400 bg-white cursor-pointer">
+                            <option value="" disabled selected>请选择</option>
+                            <option value="yes">是</option>
+                            <option value="no">否</option>
+                        </select>
+                        <i class="fa-solid fa-angle-down absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-300 pointer-events-none"></i>
+                    </div>
+                </div>
+                <div class="flex items-center">
+                    <label class="w-24 text-right mr-4 text-gray-500">订单类型</label>
+                    <div class="flex-1 relative">
+                        <select class="w-full border border-gray-200 rounded px-3 py-1.5 appearance-none focus:outline-none focus:border-[#1890ff] text-gray-400 bg-white cursor-pointer">
+                            <option value="" disabled selected>请选择</option>
+                            <option value="first">首单</option>
+                            <option value="return">返单</option>
+                        </select>
+                        <i class="fa-solid fa-angle-down absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-300 pointer-events-none"></i>
+                    </div>
+                </div>
+                <div class="flex items-center">
+                    <button class="bg-[#e6f7ff] text-[#1890ff] border border-[#91d5ff] px-4 py-1.5 rounded hover:bg-[#bae7ff] transition-colors flex items-center">
+                        <i class="fa-solid fa-magnifying-glass mr-1 text-xs"></i> 搜索
+                    </button>
+                    <button class="ml-2 bg-white border border-gray-300 text-gray-600 px-4 py-1.5 rounded hover:border-gray-400 transition-colors flex items-center">
+                        <i class="fa-solid fa-rotate-right mr-1 text-xs"></i> 重置
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 操作与状态筛选 -->
+        <div class="bg-white rounded shadow-sm mb-4">
+            <div class="h-[60px] px-5 flex items-center justify-between border-b border-gray-100">
+                <div class="flex items-center space-x-2">
+                    <button id="pending-shipment-ship-button" onclick="handlePendingShipmentShip()" class="bg-[#8cc8ff] text-white px-4 py-1.5 rounded cursor-not-allowed border border-[#8cc8ff] shadow-sm">发货</button>
+                    <button class="bg-[#8cc8ff] text-white px-4 py-1.5 rounded cursor-not-allowed border border-[#8cc8ff] shadow-sm">成本复核</button>
+                    <button class="bg-[#1890ff] text-white px-4 py-1.5 rounded border border-[#1890ff] hover:bg-[#40a9ff] transition-colors shadow-sm">导出</button>
+                </div>
+                <div class="h-full flex items-end text-gray-500">
+                    <button class="h-full px-5 border-b-2 border-[#1890ff] text-gray-700 font-medium">全部待发货(2)</button>
+                    <button class="h-full px-5 border-b-2 border-transparent hover:text-[#1890ff] transition-colors">已超期(2)</button>
+                    <button class="h-full px-5 border-b-2 border-transparent hover:text-[#1890ff] transition-colors">次日超期(0)</button>
+                    <button class="h-full px-5 border-b-2 border-transparent hover:text-[#1890ff] transition-colors">3日内超期(0)</button>
+                    <button class="h-full px-5 border-b-2 border-transparent hover:text-[#1890ff] transition-colors">5日内超期(0)</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 待发货订单列表 -->
+        <div class="space-y-4">
+            <div class="bg-white rounded shadow-sm overflow-hidden">
+                <div class="px-5 py-4 flex items-center text-gray-600">
+                    <span class="border border-[#91d5ff] text-[#1890ff] bg-[#f0f8ff] rounded px-3 py-1 mr-3">成品</span>
+                    <span class="font-medium mr-8">生产订单号： E20083405</span>
+                    <span class="font-medium mr-8">下单时间： 2026-03-10 13:42:17</span>
+                    <span class="font-medium">订单交期： 2026-04-30</span>
+                </div>
+                <div class="overflow-x-auto custom-scrollbar px-5 pb-5">
+                    <table class="w-full min-w-[1640px] text-left border-collapse">
+                        <thead class="bg-[#f5f9fc] text-gray-500">
+                            <tr>
+                                <th class="py-3 px-3 w-12 font-normal"><input type="checkbox" class="custom-checkbox"></th>
+                                <th class="py-3 px-3 font-normal w-[130px]">SKU编码</th>
+                                <th class="py-3 px-3 font-normal w-[110px]">UPC编码</th>
+                                <th class="py-3 px-3 font-normal w-[100px]">商品图片</th>
+                                <th class="py-3 px-3 font-normal w-[120px]">商品名称</th>
+                                <th class="py-3 px-3 font-normal w-[120px]">销售属性</th>
+                                <th class="py-3 px-3 font-normal w-[90px]">首/返单类型</th>
+                                <th class="py-3 px-3 font-normal w-[100px]">底版SKU</th>
+                                <th class="py-3 px-3 font-normal w-[100px]">花型号</th>
+                                <th class="py-3 px-3 font-normal w-[80px]">币种</th>
+                                <th class="py-3 px-3 font-normal w-[80px]">单价</th>
+                                <th class="py-3 px-3 font-normal w-[90px]">订单数量</th>
+                                <th class="py-3 px-3 font-normal w-[110px]">实际发货数量</th>
+                                <th class="py-3 px-3 font-normal w-[100px]">到货仓库</th>
+                                <th class="py-3 px-3 font-normal w-[160px]">合同文件</th>
+                                <th class="py-3 px-3 font-normal w-[150px] text-center">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-gray-600">
+                            <tr data-pending-shipment-row data-production-order-no="E20083405" data-contract-uploaded="false" class="border-b border-[#f0f2f5] align-middle">
+                                <td class="py-4 px-3"><input type="checkbox" class="custom-checkbox"></td>
+                                <td class="py-4 px-3 break-all">shflatse251126<br>0001002</td>
+                                <td class="py-4 px-3 break-all">1986282790<br>73</td>
+                                <td class="py-4 px-3">
+                                    <img alt="slipper product" class="w-[72px] h-[72px] object-cover rounded border border-gray-100" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 70'%3E%3Crect width='90' height='70' fill='%23f3f4f6'/%3E%3Cellipse cx='38' cy='40' rx='20' ry='10' fill='%23c49a6c' transform='rotate(-28 38 40)'/%3E%3Cellipse cx='56' cy='31' rx='18' ry='9' fill='%23b38452' transform='rotate(-28 56 31)'/%3E%3Cpath d='M25 35 C35 20 50 18 65 26' fill='none' stroke='%236b4423' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+                                </td>
+                                <td class="py-4 px-3 leading-6">新品价格同步到POS</td>
+                                <td class="py-4 px-3 leading-6">豹纹-EU37-<br>medium</td>
+                                <td class="py-4 px-3">返单</td>
+                                <td class="py-4 px-3"></td>
+                                <td class="py-4 px-3"></td>
+                                <td class="py-4 px-3">美元</td>
+                                <td class="py-4 px-3">88</td>
+                                <td class="py-4 px-3">1</td>
+                                <td class="py-4 px-3">0</td>
+                                <td class="py-4 px-3">佛山仓1</td>
+                                <td data-contract-file-cell class="py-4 px-3">
+                                    <span class="text-gray-400">未上传</span>
+                                </td>
+                                <td class="py-4 px-3">
+                                    <div class="flex items-center justify-center space-x-2">
+                                        <button onclick="downloadContract('E20083405')" class="text-[#1890ff] border border-[#91d5ff] bg-[#e6f7ff] rounded px-2.5 py-1 hover:bg-[#bae7ff] transition-colors">下载合同</button>
+                                        <button onclick="openContractUploadModal('E20083405')" class="text-[#52c41a] border border-[#b7eb8f] bg-[#f6ffed] rounded px-2.5 py-1 hover:bg-[#d9f7be] transition-colors">上传合同</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="bg-white rounded shadow-sm overflow-hidden">
+                <div class="px-5 py-4 flex items-center text-gray-600">
+                    <span class="border border-[#91d5ff] text-[#1890ff] bg-[#f0f8ff] rounded px-3 py-1 mr-3">成品</span>
+                    <span class="font-medium mr-8">生产订单号： E20083238</span>
+                    <span class="font-medium mr-8">下单时间： 2025-08-18 16:01:18</span>
+                    <span class="font-medium">订单交期： 2026-04-30</span>
+                    <span class="ml-auto bg-[#fff1f0] text-[#ff4d4f] border border-[#ffccc7] rounded px-3 py-1">快返单</span>
+                </div>
+                <div class="overflow-x-auto custom-scrollbar px-5 pb-5">
+                    <table class="w-full min-w-[1640px] text-left border-collapse">
+                        <thead class="bg-[#f5f9fc] text-gray-500">
+                            <tr>
+                                <th class="py-3 px-3 w-12 font-normal"><input type="checkbox" class="custom-checkbox"></th>
+                                <th class="py-3 px-3 font-normal w-[130px]">SKU编码</th>
+                                <th class="py-3 px-3 font-normal w-[110px]">UPC编码</th>
+                                <th class="py-3 px-3 font-normal w-[100px]">商品图片</th>
+                                <th class="py-3 px-3 font-normal w-[120px]">商品名称</th>
+                                <th class="py-3 px-3 font-normal w-[120px]">销售属性</th>
+                                <th class="py-3 px-3 font-normal w-[90px]">首/返单类型</th>
+                                <th class="py-3 px-3 font-normal w-[100px]">底版SKU</th>
+                                <th class="py-3 px-3 font-normal w-[100px]">花型号</th>
+                                <th class="py-3 px-3 font-normal w-[80px]">币种</th>
+                                <th class="py-3 px-3 font-normal w-[80px]">单价</th>
+                                <th class="py-3 px-3 font-normal w-[90px]">订单数量</th>
+                                <th class="py-3 px-3 font-normal w-[110px]">实际发货数量</th>
+                                <th class="py-3 px-3 font-normal w-[100px]">到货仓库</th>
+                                <th class="py-3 px-3 font-normal w-[160px]">合同文件</th>
+                                <th class="py-3 px-3 font-normal w-[150px] text-center">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-gray-600">
+                            <tr data-pending-shipment-row data-production-order-no="E20083238" data-contract-uploaded="true" data-contract-file-name="E20083238-带章合同.pdf" class="border-b border-[#f0f2f5] align-middle">
+                                <td class="py-4 px-3"><input type="checkbox" class="custom-checkbox"></td>
+                                <td class="py-4 px-3 break-all">shsneake2508<br>180001002</td>
+                                <td class="py-4 px-3"></td>
+                                <td class="py-4 px-3">
+                                    <img alt="shoe product" class="w-[72px] h-[72px] object-cover rounded border border-gray-100" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 70'%3E%3Crect width='90' height='70' fill='%23f3f4f6'/%3E%3Cpath d='M16 44 C30 35 44 32 58 38 C66 41 73 44 82 45 L82 52 L18 52 C13 51 12 47 16 44 Z' fill='%23d9dde3' stroke='%238b95a1' stroke-width='2'/%3E%3Cpath d='M45 34 L50 20 L57 20 L55 38' fill='none' stroke='%238b95a1' stroke-width='3' stroke-linecap='round'/%3E%3Cline x1='23' y1='52' x2='82' y2='52' stroke='%236b7280' stroke-width='3'/%3E%3C/svg%3E">
+                                </td>
+                                <td class="py-4 px-3 leading-6">测试shopify鞋子</td>
+                                <td class="py-4 px-3 leading-6">黑色-EU36-<br>规格1</td>
+                                <td class="py-4 px-3">首单</td>
+                                <td class="py-4 px-3"></td>
+                                <td class="py-4 px-3"></td>
+                                <td class="py-4 px-3">美元</td>
+                                <td class="py-4 px-3">120</td>
+                                <td class="py-4 px-3">10</td>
+                                <td class="py-4 px-3">0</td>
+                                <td class="py-4 px-3">佛山仓1</td>
+                                <td data-contract-file-cell class="py-4 px-3">
+                                    <div class="leading-6">
+                                        <div class="text-gray-700 truncate" title="E20083238-带章合同.pdf">E20083238-带章合同.pdf</div>
+                                        <button onclick="downloadUploadedContract('E20083238')" class="text-[#1890ff] hover:underline">下载预览</button>
+                                    </div>
+                                </td>
+                                <td class="py-4 px-3">
+                                    <div class="flex items-center justify-center space-x-2">
+                                        <button onclick="downloadContract('E20083238')" class="text-[#1890ff] border border-[#91d5ff] bg-[#e6f7ff] rounded px-2.5 py-1 hover:bg-[#bae7ff] transition-colors">下载合同</button>
+                                        <button onclick="openContractUploadModal('E20083238')" class="text-[#52c41a] border border-[#b7eb8f] bg-[#f6ffed] rounded px-2.5 py-1 hover:bg-[#d9f7be] transition-colors">上传合同</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 页面内容区域 (发货单列表页) -->
+    <div id="shipmentOrderView" class="flex-1 overflow-y-auto p-4 hidden">
+        <!-- 搜索过滤卡片 -->
+        <div class="bg-white rounded p-5 mb-4 shadow-sm">
+            <div class="grid grid-cols-3 gap-y-4 gap-x-8">
+                <div class="flex items-center">
+                    <label class="w-24 text-right mr-4 text-gray-500">发货单号</label>
+                    <input type="text" placeholder="发货单号" class="flex-1 border border-gray-200 rounded px-3 py-1.5 focus:outline-none focus:border-[#1890ff] focus:ring-1 focus:ring-[#1890ff] transition-colors placeholder-gray-300">
+                </div>
+                <div class="flex items-center">
+                    <label class="w-24 text-right mr-4 text-gray-500">生产订单号</label>
+                    <input type="text" placeholder="生产订单号" class="flex-1 border border-gray-200 rounded px-3 py-1.5 focus:outline-none focus:border-[#1890ff] focus:ring-1 focus:ring-[#1890ff] transition-colors placeholder-gray-300">
+                </div>
+                <div class="flex items-center">
+                    <label class="w-24 text-right mr-4 text-gray-500">物流单号</label>
+                    <input type="text" placeholder="物流单号" class="flex-1 border border-gray-200 rounded px-3 py-1.5 focus:outline-none focus:border-[#1890ff] focus:ring-1 focus:ring-[#1890ff] transition-colors placeholder-gray-300">
+                </div>
+                <div class="flex items-center">
+                    <label class="w-24 text-right mr-4 text-gray-500">SKU编码</label>
+                    <div class="flex-1 flex">
+                        <input type="text" placeholder="请输入SKU编码" class="w-full border border-r-0 border-gray-200 rounded-l px-3 py-1.5 focus:outline-none focus:border-[#1890ff] transition-colors placeholder-gray-300">
+                        <button class="w-14 border border-gray-200 rounded-r bg-[#f5f7fa] text-gray-500 hover:text-[#1890ff] transition-colors">批量</button>
+                    </div>
+                </div>
+                <div class="flex items-center">
+                    <label class="w-24 text-right mr-4 text-gray-500">UPC编码</label>
+                    <div class="flex-1 flex">
+                        <input type="text" placeholder="请输入UPC编码" class="w-full border border-r-0 border-gray-200 rounded-l px-3 py-1.5 focus:outline-none focus:border-[#1890ff] transition-colors placeholder-gray-300">
+                        <button class="w-14 border border-gray-200 rounded-r bg-[#f5f7fa] text-gray-500 hover:text-[#1890ff] transition-colors">批量</button>
+                    </div>
+                </div>
+                <div class="flex items-center">
+                    <label class="w-24 text-right mr-4 text-gray-500">商品名称</label>
+                    <input type="text" placeholder="商品名称" class="flex-1 border border-gray-200 rounded px-3 py-1.5 focus:outline-none focus:border-[#1890ff] focus:ring-1 focus:ring-[#1890ff] transition-colors placeholder-gray-300">
+                </div>
+                <div class="flex items-center">
+                    <label class="w-24 text-right mr-4 text-gray-500">发货日期</label>
+                    <div class="flex-1 flex items-center border border-gray-200 rounded px-3 py-1.5 bg-white">
+                        <i class="fa-regular fa-calendar text-gray-300 mr-2"></i>
+                        <input type="text" placeholder="开始日期" class="w-full outline-none text-gray-600 placeholder-gray-300 bg-transparent">
+                        <span class="text-gray-400 mx-2">-</span>
+                        <input type="text" placeholder="结束日期" class="w-full outline-none text-gray-600 placeholder-gray-300 bg-transparent">
+                    </div>
+                </div>
+                <div class="flex items-center">
+                    <label class="w-24 text-right mr-4 text-gray-500">发货单类型</label>
+                    <div class="flex-1 relative">
+                        <select class="w-full border border-gray-200 rounded px-3 py-1.5 appearance-none focus:outline-none focus:border-[#1890ff] text-gray-400 bg-white cursor-pointer">
+                            <option value="" disabled selected>请选择</option>
+                            <option value="normal">普货</option>
+                            <option value="reissue">补发</option>
+                        </select>
+                        <i class="fa-solid fa-angle-down absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-300 pointer-events-none"></i>
+                    </div>
+                </div>
+                <div class="flex items-center">
+                    <button class="bg-[#e6f7ff] text-[#1890ff] border border-[#91d5ff] px-4 py-1.5 rounded hover:bg-[#bae7ff] transition-colors flex items-center">
+                        <i class="fa-solid fa-magnifying-glass mr-1 text-xs"></i> 搜索
+                    </button>
+                    <button class="ml-2 bg-white border border-gray-300 text-gray-600 px-4 py-1.5 rounded hover:border-gray-400 transition-colors flex items-center">
+                        <i class="fa-solid fa-rotate-right mr-1 text-xs"></i> 重置
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 操作与状态筛选 -->
+        <div class="bg-white rounded shadow-sm">
+            <div class="h-[60px] px-5 flex items-center justify-between border-b border-gray-100">
+                <div class="flex items-center space-x-2">
+                    <button class="bg-[#8cc8ff] text-white px-4 py-1.5 rounded border border-[#8cc8ff] shadow-sm">批量导出批次号</button>
+                    <button class="bg-[#8cc8ff] text-white px-4 py-1.5 rounded border border-[#8cc8ff] shadow-sm">批量打印发货单</button>
+                    <button class="bg-[#1890ff] text-white px-4 py-1.5 rounded border border-[#1890ff] hover:bg-[#40a9ff] transition-colors shadow-sm">导出发货单列表</button>
+                </div>
+                <div class="h-full flex items-end text-gray-500">
+                    <button class="h-full px-5 border-b-2 border-[#1890ff] text-gray-700 font-medium">已发货</button>
+                    <button class="h-full px-5 border-b-2 border-transparent hover:text-[#1890ff] transition-colors">已签收</button>
+                    <button class="h-full px-5 border-b-2 border-transparent hover:text-[#1890ff] transition-colors">已完成</button>
+                    <button class="h-full px-5 border-b-2 border-transparent hover:text-[#1890ff] transition-colors">已结算</button>
+                    <button class="h-full px-5 border-b-2 border-transparent hover:text-[#1890ff] transition-colors">已取消</button>
+                    <button class="h-full px-5 border-b-2 border-transparent hover:text-[#1890ff] transition-colors">到货异常</button>
+                </div>
+            </div>
+            <div class="overflow-x-auto custom-scrollbar px-5 pb-4">
+                <table class="w-full min-w-[1500px] text-left border-collapse">
+                    <thead class="bg-[#f5f9fc] text-gray-500">
+                        <tr>
+                            <th class="py-3 px-3 w-12 font-normal"><input type="checkbox" class="custom-checkbox"></th>
+                            <th class="py-3 px-3 font-normal w-[130px]">发货单号</th>
+                            <th class="py-3 px-3 font-normal w-[100px]">发货单类型</th>
+                            <th class="py-3 px-3 font-normal w-[130px]">生产订单号</th>
+                            <th class="py-3 px-3 font-normal w-[140px]">装箱单号</th>
+                            <th class="py-3 px-3 font-normal w-[120px]">实际发货数量</th>
+                            <th class="py-3 px-3 font-normal w-[100px]">入库数量</th>
+                            <th class="py-3 px-3 font-normal w-[100px]">少货数量</th>
+                            <th class="py-3 px-3 font-normal w-[100px]">状态</th>
+                            <th class="py-3 px-3 font-normal w-[130px]">物流单号</th>
+                            <th class="py-3 px-3 font-normal w-[190px]">操作时间</th>
+                            <th class="py-3 px-3 font-normal w-[220px]">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-gray-600">
+                        <tr class="border-b border-[#f0f2f5] align-middle">
+                            <td class="py-4 px-3"><input type="checkbox" class="custom-checkbox"></td>
+                            <td class="py-4 px-3 break-all">EFH202606240002</td>
+                            <td class="py-4 px-3">普货</td>
+                            <td class="py-4 px-3">E20083447</td>
+                            <td class="py-4 px-3 break-all">ZX202606240002</td>
+                            <td class="py-4 px-3">2</td>
+                            <td class="py-4 px-3">0</td>
+                            <td class="py-4 px-3">0</td>
+                            <td class="py-4 px-3">已发货</td>
+                            <td class="py-4 px-3"><a href="#" class="text-[#1890ff] hover:underline">DHL844737474</a></td>
+                            <td class="py-4 px-3">发货时间： 2026-06-24 09:21:11</td>
+                            <td class="py-4 px-3">
+                                <div class="flex flex-wrap gap-x-3 gap-y-2">
+                                    <a href="#" class="text-[#1890ff] hover:underline">查看</a>
+                                    <a href="#" class="text-[#1890ff] hover:underline">打印发货单</a>
+                                    <a href="#" class="text-[#1890ff] hover:underline">打印批次号</a>
+                                    <button onclick="downloadContract('EFH202606240002', '发货单号')" class="text-[#1890ff] hover:underline">下载合同</button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr class="border-b border-[#f0f2f5] align-middle">
+                            <td class="py-4 px-3"><input type="checkbox" class="custom-checkbox"></td>
+                            <td class="py-4 px-3 break-all">EFH202606240001</td>
+                            <td class="py-4 px-3">普货</td>
+                            <td class="py-4 px-3">E20083447</td>
+                            <td class="py-4 px-3 break-all">ZX202606240001</td>
+                            <td class="py-4 px-3">3</td>
+                            <td class="py-4 px-3">0</td>
+                            <td class="py-4 px-3">0</td>
+                            <td class="py-4 px-3">已发货</td>
+                            <td class="py-4 px-3"><a href="#" class="text-[#1890ff] hover:underline">DHL0909090909</a></td>
+                            <td class="py-4 px-3">发货时间： 2026-06-24 09:20:38</td>
+                            <td class="py-4 px-3">
+                                <div class="flex flex-wrap gap-x-3 gap-y-2">
+                                    <a href="#" class="text-[#1890ff] hover:underline">查看</a>
+                                    <a href="#" class="text-[#1890ff] hover:underline">打印发货单</a>
+                                    <a href="#" class="text-[#1890ff] hover:underline">打印批次号</a>
+                                    <button onclick="downloadContract('EFH202606240001', '发货单号')" class="text-[#1890ff] hover:underline">下载合同</button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr class="border-b border-[#f0f2f5] align-middle">
+                            <td class="py-4 px-3"><input type="checkbox" class="custom-checkbox"></td>
+                            <td class="py-4 px-3 break-all">EFH202604160001</td>
+                            <td class="py-4 px-3">普货</td>
+                            <td class="py-4 px-3">E20083420</td>
+                            <td class="py-4 px-3 break-all">ZX202604160001</td>
+                            <td class="py-4 px-3">1</td>
+                            <td class="py-4 px-3">0</td>
+                            <td class="py-4 px-3">0</td>
+                            <td class="py-4 px-3">已发货</td>
+                            <td class="py-4 px-3"><a href="#" class="text-[#1890ff] hover:underline">DHL20260416</a></td>
+                            <td class="py-4 px-3">发货时间： 2026-04-16 15:42:31</td>
+                            <td class="py-4 px-3">
+                                <div class="flex flex-wrap gap-x-3 gap-y-2">
+                                    <a href="#" class="text-[#1890ff] hover:underline">查看</a>
+                                    <a href="#" class="text-[#1890ff] hover:underline">打印发货单</a>
+                                    <a href="#" class="text-[#1890ff] hover:underline">打印批次号</a>
+                                    <button onclick="downloadContract('EFH202604160001', '发货单号')" class="text-[#1890ff] hover:underline">下载合同</button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr class="border-b border-[#f0f2f5] align-middle">
+                            <td class="py-4 px-3"><input type="checkbox" class="custom-checkbox"></td>
+                            <td class="py-4 px-3 break-all">EFH202506130001</td>
+                            <td class="py-4 px-3">普货</td>
+                            <td class="py-4 px-3">E20083228</td>
+                            <td class="py-4 px-3 break-all">ZX202506130001</td>
+                            <td class="py-4 px-3">15</td>
+                            <td class="py-4 px-3">0</td>
+                            <td class="py-4 px-3">0</td>
+                            <td class="py-4 px-3">已发货</td>
+                            <td class="py-4 px-3"><a href="#" class="text-[#1890ff] hover:underline">SF202506131715</a></td>
+                            <td class="py-4 px-3">发货时间： 2025-06-13 17:19:22</td>
+                            <td class="py-4 px-3">
+                                <div class="flex flex-wrap gap-x-3 gap-y-2">
+                                    <a href="#" class="text-[#1890ff] hover:underline">查看</a>
+                                    <a href="#" class="text-[#1890ff] hover:underline">打印发货单</a>
+                                    <a href="#" class="text-[#1890ff] hover:underline">打印批次号</a>
+                                    <button onclick="downloadContract('EFH202506130001', '发货单号')" class="text-[#1890ff] hover:underline">下载合同</button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr class="border-b border-[#f0f2f5] align-middle">
+                            <td class="py-4 px-3"><input type="checkbox" class="custom-checkbox"></td>
+                            <td class="py-4 px-3 break-all">EFH202504270002</td>
+                            <td class="py-4 px-3">补发</td>
+                            <td class="py-4 px-3">E20083208</td>
+                            <td class="py-4 px-3 break-all">ZX202504270002</td>
+                            <td class="py-4 px-3">1</td>
+                            <td class="py-4 px-3">0</td>
+                            <td class="py-4 px-3">0</td>
+                            <td class="py-4 px-3">已发货</td>
+                            <td class="py-4 px-3"><a href="#" class="text-[#1890ff] hover:underline">ST20254271543</a></td>
+                            <td class="py-4 px-3">发货时间： 2025-04-27 15:43:34</td>
+                            <td class="py-4 px-3">
+                                <div class="flex flex-wrap gap-x-3 gap-y-2">
+                                    <a href="#" class="text-[#1890ff] hover:underline">查看</a>
+                                    <a href="#" class="text-[#1890ff] hover:underline">打印发货单</a>
+                                    <a href="#" class="text-[#1890ff] hover:underline">打印批次号</a>
+                                    <button onclick="downloadContract('EFH202504270002', '发货单号')" class="text-[#1890ff] hover:underline">下载合同</button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="flex justify-center items-center py-4 text-gray-500 bg-white">
+                <span class="mr-4">共 5 条</span>
+                <div class="relative mr-4">
+                    <select class="border border-gray-200 rounded px-3 py-1 text-sm appearance-none focus:outline-none focus:border-[#1890ff] bg-white cursor-pointer pr-8">
+                        <option>10条/页</option>
+                        <option>20条/页</option>
+                        <option>50条/页</option>
+                    </select>
+                    <i class="fa-solid fa-angle-down absolute right-2.5 top-1/2 transform -translate-y-1/2 text-gray-400 text-xs pointer-events-none"></i>
+                </div>
+                <div class="flex items-center space-x-1 mr-4">
+                    <button class="w-7 h-7 flex items-center justify-center border border-gray-200 rounded text-gray-300 cursor-not-allowed bg-gray-50 hover:border-gray-300">
+                        <i class="fa-solid fa-angle-left text-xs"></i>
+                    </button>
+                    <button class="w-7 h-7 flex items-center justify-center border border-[#1890ff] bg-[#1890ff] text-white rounded font-medium">1</button>
+                    <button class="w-7 h-7 flex items-center justify-center border border-gray-200 rounded text-gray-300 cursor-not-allowed bg-gray-50 hover:border-gray-300">
+                        <i class="fa-solid fa-angle-right text-xs"></i>
+                    </button>
+                </div>
+                <div class="flex items-center">
+                    前往 <input type="text" value="1" class="w-10 text-center border border-gray-200 rounded mx-2 py-1 focus:outline-none focus:border-[#1890ff]"> 页
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 页面内容区域 (详情页) -->
+    <div id="detailView" class="flex-1 overflow-y-auto p-4 hidden bg-[#f4f6f8]">
+        <!-- 返回按钮与订单号 -->
+        <div class="flex items-center text-[13px] mb-4">
+            <a href="javascript:void(0);" onclick="showList()" class="text-[#1890ff] hover:underline cursor-pointer">返回</a>
+            <span class="text-gray-300 mx-2">|</span>
+            <span class="text-gray-600">结算单号: <span id="detail-order-no">J20251107000006</span></span>
+        </div>
+
+        <!-- 发货单结算信息卡片 -->
+        <div class="bg-white border border-[#ebeef5] rounded shadow-sm mb-4">
+            <div class="px-5 py-3 border-b border-[#f0f2f5] flex items-center">
+                <div class="w-1 h-3.5 bg-[#1890ff] mr-2"></div>
+                <span class="text-gray-700 font-medium text-[13px]">发货单结算信息</span>
+            </div>
+            <div class="p-5 overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[800px]">
+                    <thead class="bg-[#f5f7fa] text-gray-500">
+                        <tr>
+                            <th class="py-3 px-4 font-normal">发货单号</th>
+                            <th class="py-3 px-4 font-normal">结算单号</th>
+                            <th class="py-3 px-4 font-normal">结算金额（￥）</th>
+                            <th class="py-3 px-4 font-normal">供货金额（￥）</th>
+                            <th class="py-3 px-4 font-normal">供货数量</th>
+                            <th class="py-3 px-4 font-normal">运费补贴（￥）</th>
+                            <th class="py-3 px-4 font-normal">账期时间</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-gray-600">
+                        <tr class="border-b border-[#f0f2f5]">
+                            <td class="py-4 px-4">EFH2025103000005</td>
+                            <td class="py-4 px-4 detail-dynamic-no">J20251107000006</td>
+                            <td class="py-4 px-4">1,200</td>
+                            <td class="py-4 px-4">1,200</td>
+                            <td class="py-4 px-4">10</td>
+                            <td class="py-4 px-4">0</td>
+                            <td class="py-4 px-4">2025-11-07 15:43:22</td>
+                        </tr>
+                        <tr class="bg-[#f5f7fa]">
+                            <td class="py-4 px-4 text-gray-700 font-medium">合计</td>
+                            <td class="py-4 px-4"></td>
+                            <td class="py-4 px-4">1,200</td>
+                            <td class="py-4 px-4">1,200</td>
+                            <td class="py-4 px-4">10</td>
+                            <td class="py-4 px-4">0</td>
+                            <td class="py-4 px-4"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 供货明细卡片 -->
+        <div class="bg-white border border-[#ebeef5] rounded shadow-sm">
+            <div class="px-5 py-3 border-b border-[#f0f2f5] flex items-center">
+                <div class="w-1 h-3.5 bg-[#1890ff] mr-2"></div>
+                <span class="text-gray-700 font-medium text-[13px]">供货明细</span>
+            </div>
+            <div class="p-5">
+                <div class="overflow-x-auto custom-thick-scrollbar pb-4">
+                    <table class="w-full text-left border-collapse min-w-[1400px]">
+                        <thead class="bg-[#f5f7fa] text-gray-500">
+                            <tr>
+                                <th class="py-3 px-4 font-normal w-[10%]">采购订单号</th>
+                                <th class="py-3 px-4 font-normal w-[12%]">发货单号</th>
+                                <th class="py-3 px-4 font-normal w-[12%]">SKU</th>
+                                <th class="py-3 px-4 font-normal w-[8%]">商家SKU</th>
+                                <th class="py-3 px-4 font-normal w-[8%]">供方货号</th>
+                                <th class="py-3 px-4 font-normal w-[12%]">商品名称</th>
+                                <th class="py-3 px-4 font-normal w-[10%]">销售属性</th>
+                                <th class="py-3 px-4 font-normal w-[10%]">开票商品名称</th>
+                                <th class="py-3 px-4 font-normal w-[10%]">开票商品型号</th>
+                                <th class="py-3 px-4 font-normal w-[10%]">开票商品单位</th>
+                                <th class="py-3 px-4 font-normal w-[6%] text-center">下单数量</th>
+                                <th class="py-3 px-4 font-normal w-[6%] text-center">发货数量</th>
+                                <th class="py-3 px-4 font-normal w-[6%] text-center">上架量</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-gray-600">
+                            <tr class="border-b border-[#f0f2f5] align-top">
+                                <td class="py-4 px-4">E20083295</td>
+                                <td class="py-4 px-4">EFH2025103000005</td>
+                                <td class="py-4 px-4 break-all">shsneake2510300<br>002001</td>
+                                <td class="py-4 px-4"></td>
+                                <td class="py-4 px-4"></td>
+                                <td class="py-4 px-4 break-all">hongqiong测试10<br>30</td>
+                                <td class="py-4 px-4">豹纹-EU36-规格1</td>
+                                <td class="py-4 px-4"></td>
+                                <td class="py-4 px-4"></td>
+                                <td class="py-4 px-4"></td>
+                                <td class="py-4 px-4 text-center">10</td>
+                                <td class="py-4 px-4 text-center">10</td>
+                                <td class="py-4 px-4 text-center">10</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- 供货明细底部分页 -->
+                <div class="flex justify-center items-center mt-6 text-gray-500 bg-white">
+                    <span class="mr-4">共 1 条</span>
+                    <div class="relative mr-4">
+                        <select class="border border-gray-200 rounded px-3 py-1 text-sm appearance-none focus:outline-none focus:border-[#1890ff] bg-white cursor-pointer pr-8">
+                            <option>10条/页</option>
+                            <option>20条/页</option>
+                            <option>50条/页</option>
+                        </select>
+                        <i class="fa-solid fa-angle-down absolute right-2.5 top-1/2 transform -translate-y-1/2 text-gray-400 text-xs pointer-events-none"></i>
+                    </div>
+                    
+                    <div class="flex items-center space-x-1 mr-4">
+                        <button class="w-7 h-7 flex items-center justify-center border border-gray-200 rounded text-gray-300 cursor-not-allowed bg-gray-50 hover:border-gray-300">
+                            <i class="fa-solid fa-angle-left text-xs"></i>
+                        </button>
+                        <button class="w-7 h-7 flex items-center justify-center border border-[#1890ff] bg-[#1890ff] text-white rounded font-medium">
+                            1
+                        </button>
+                        <button class="w-7 h-7 flex items-center justify-center border border-gray-200 rounded text-gray-300 cursor-not-allowed bg-gray-50 hover:border-gray-300">
+                            <i class="fa-solid fa-angle-right text-xs"></i>
+                        </button>
+                    </div>
+
+                    <div class="flex items-center">
+                        前往 <input type="text" value="1" class="w-10 text-center border border-gray-200 rounded mx-2 py-1 focus:outline-none focus:border-[#1890ff]"> 页
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="srmPrdDocView" class="flex-1 overflow-y-auto p-4 hidden bg-[#f4f6f8]">
+        <div class="max-w-[1180px] mx-auto bg-white border border-[#ebeef5] rounded shadow-sm overflow-hidden min-h-[360px]">
+            <div class="px-6 py-5 bg-[#f5f7fa] border-b border-[#ebeef5] flex items-center justify-between">
+                <div class="text-[20px] font-semibold text-[#303133]">PRD说明</div>
+                <button id="srm-prd-return-button" type="button" onclick="returnFromSrmPrdDoc()" class="h-[32px] px-4 border border-[#dcdfe6] bg-white text-[#606266] rounded text-[13px] hover:text-[#1890ff] hover:border-[#91d5ff] hover:bg-[#e6f7ff] transition-colors">返回</button>
+            </div>
+            <section id="srm-prd-doc-content" class="min-h-[280px] bg-white px-8 py-7 text-[14px] leading-7 text-[#303133]">
+                <div class="space-y-7">
+                    <div>
+                        <h3 class="text-[16px] font-semibold text-[#303133] mb-3">一、ERP关于采购的修改点：</h3>
+                        <div class="space-y-2">
+                            <p>1、在供货关系-SKUtab页面，右上角增加【款号映射导入】，导入模板产品单独提供。导入后，则SPU关联的SKU对应的供货商下的款号，全部覆盖成导入模板中的数据。</p>
+                            <p>2、采购需求菜单下，fanka品牌采购需求的详情页面中：增加供应商款号字段，支持修改，其中，只有状态是草稿、待审核、审核驳回这三个状态支持修改供应商款号。日志中需要记录修改供应商款号这个操作</p>
+                            <p>3、生产订单菜单下，待发货、送货中、已完成、已结算、已取消状态下，操作列均支持合同下载。其中，待发货及之后的合同中，若马上发供应商上传了带章的合同，则ERP合同下载的内容自动更新，做到马上发看到的合同跟ERP看到的合同是同一份。</p>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h3 class="text-[16px] font-semibold text-[#303133] mb-3">二、马上发修改点：</h3>
+                        <div class="space-y-2">
+                            <p>1、在待发货列表页面中，表头操作列增加下载合同、上传合同。此处下载的合同是ERP生成的带我司公章的合同，当供应商上传合同后，可以下载预览上传后的合同，此处下载的合同就是带有我司、供应商公章的合同。</p>
+                            <p>2、在发货单列表中，增加下载合同按钮，此处下载的合同，则是双章合同，即我司+供应商章的合同。</p>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h3 class="text-[16px] font-semibold text-[#303133] mb-3">三、关于合同的说明：</h3>
+                        <div class="space-y-2">
+                            <p>1、合同中的商品名称、商品型号、商品单位，按照申报商品名称、申报商品型号、申报商品单位的值进行展示。</p>
+                            <p>2、预计交货日期以马上发供应商接单时选择的交期时间显示。</p>
+                            <p>3、工厂型号：对应到供应商款号，只有fanka品牌下的采购合同有值，vivaia下的工厂型号显示--</p>
+                            <p>4、供方章：供应商的章，需方章：我司章</p>
+                            <p>5、需方展示的对应公司：按照下采购单时选择的公司主体进行展示，深圳科技，则展示深圳科技的全称，香港科技，则展示香港科技的全称。</p>
+                            <p>6、供方展示的公司，则是当前采购单对应的供应商公司全称。</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+</main>
+
+<button id="srm-prd-floating-entry" type="button" onclick="openSrmPrdDocPage()" class="hidden fixed bottom-7 right-7 z-40 h-[46px] px-4 bg-[#1890ff] hover:bg-[#40a9ff] text-white rounded-full shadow-[0_8px_20px_rgba(24,144,255,0.35)] text-[14px] font-semibold items-center gap-2 transition-colors">
+    <i class="fa-solid fa-file-lines text-[15px]"></i>
+    <span>PRD说明</span>
+</button>
+
+<!-- 上传合同弹框 -->
+<div id="contractUploadModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40">
+    <div class="w-[460px] bg-white rounded shadow-xl overflow-hidden">
+        <div class="h-12 px-5 flex items-center justify-between border-b border-gray-100">
+            <div class="flex items-center">
+                <div class="w-1 h-4 bg-[#1890ff] mr-2"></div>
+                <span class="font-medium text-gray-700">上传合同</span>
+            </div>
+            <button onclick="closeContractUploadModal()" class="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 transition-colors" title="关闭">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div class="p-5">
+            <div class="mb-4 flex items-center text-gray-600">
+                <span class="w-24 text-right mr-4 text-gray-500">生产订单号</span>
+                <span id="uploadContractOrderNo" class="font-medium text-gray-700"></span>
+            </div>
+            <div class="mb-3 flex items-start">
+                <label class="w-24 text-right mr-4 mt-1.5 text-gray-500">业务合同文件</label>
+                <div class="flex-1">
+                    <label class="inline-flex items-center px-4 py-1.5 border border-[#91d5ff] bg-[#e6f7ff] text-[#1890ff] rounded cursor-pointer hover:bg-[#bae7ff] transition-colors">
+                        <i class="fa-solid fa-upload mr-1.5 text-xs"></i>
+                        选择文件
+                        <input id="contractFileInput" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" onchange="handleContractFileChange()" class="hidden">
+                    </label>
+                    <div id="contractUploadFileName" class="mt-2 text-gray-500">未选择文件</div>
+                    <div class="mt-1 text-xs text-gray-400">支持 PDF、Word、Excel、图片格式合同文件</div>
+                </div>
+            </div>
+            <div id="contractUploadHint" class="min-h-[20px] pl-[112px] text-xs text-gray-500">请选择需要上传的业务合同文件</div>
+        </div>
+        <div class="px-5 py-3 bg-[#fafafa] border-t border-gray-100 flex justify-end space-x-2">
+            <button onclick="closeContractUploadModal()" class="px-4 py-1.5 border border-gray-300 text-gray-600 rounded hover:border-gray-400 transition-colors">取消</button>
+            <button onclick="submitContractUpload()" class="px-4 py-1.5 bg-[#1890ff] border border-[#1890ff] text-white rounded hover:bg-[#40a9ff] transition-colors">确认上传</button>
+        </div>
+    </div>
+</div>
+
+<!-- 待发货合同校验提示弹框 -->
+<div id="pendingShipmentContractWarningModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40">
+    <div class="w-[520px] bg-white rounded shadow-xl overflow-hidden">
+        <div class="h-12 px-5 flex items-center justify-between border-b border-gray-100">
+            <div class="flex items-center">
+                <div class="w-1 h-4 bg-[#faad14] mr-2"></div>
+                <span class="font-medium text-gray-700">提示</span>
+            </div>
+            <button onclick="closePendingShipmentContractWarningModal()" class="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 transition-colors" title="关闭">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div class="p-5 text-gray-600">
+            <div class="leading-6">勾选数据中，存在生产订单未上传合同，请先上传带章合同后，在点击发货。</div>
+            <div class="mt-4 text-gray-500">未上传合同的生产订单号：</div>
+            <div id="pendingShipmentContractWarningOrders" class="mt-2 rounded border border-[#ffe58f] bg-[#fffbe6] px-3 py-2 text-[#8c6d1f] space-y-1"></div>
+        </div>
+        <div class="px-5 py-3 bg-[#fafafa] border-t border-gray-100 flex justify-end">
+            <button onclick="closePendingShipmentContractWarningModal()" class="px-4 py-1.5 bg-[#1890ff] border border-[#1890ff] text-white rounded hover:bg-[#40a9ff] transition-colors">我知道了</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const menuActiveClass = 'pl-12 py-2.5 bg-[#1890ff] text-white transition-colors';
+    const menuInactiveClass = 'pl-12 py-2.5 hover:text-white transition-colors';
+    const groupActiveClass = 'flex items-center justify-between px-5 py-3 text-white cursor-pointer transition-colors';
+    const groupInactiveClass = 'flex items-center justify-between px-5 py-3 hover:text-white cursor-pointer transition-colors';
+    let currentUploadContractOrderNo = '';
+    let srmPrdReturnView = 'pendingShipmentView';
+    const uploadedContractPreviewUrls = new Map();
+
+    function setMenuGroupExpanded(group, expanded) {
+        const submenu = document.getElementById(`submenu-${group}`);
+        const arrow = document.getElementById(`menu-arrow-${group}`);
+
+        if (expanded) {
+            submenu.classList.remove('hidden');
+            submenu.classList.add('flex');
+            arrow.className = 'fa-solid fa-angle-up text-xs';
+        } else {
+            submenu.classList.add('hidden');
+            submenu.classList.remove('flex');
+            arrow.className = 'fa-solid fa-angle-down text-xs';
+        }
+    }
+
+    function toggleMenuGroup(group) {
+        const submenu = document.getElementById(`submenu-${group}`);
+        setMenuGroupExpanded(group, submenu.classList.contains('hidden'));
+    }
+
+    function setActiveMenu(section) {
+        document.getElementById('menu-pending-shipment').className = section === 'delivery' ? menuActiveClass : menuInactiveClass;
+        document.getElementById('menu-shipment-order-list').className = section === 'shipment' ? menuActiveClass : menuInactiveClass;
+        document.getElementById('menu-settlement-list').className = section === 'finance' ? menuActiveClass : menuInactiveClass;
+        document.getElementById('menu-group-delivery').className = section === 'delivery' || section === 'shipment' ? groupActiveClass : groupInactiveClass;
+        document.getElementById('menu-group-finance').className = section === 'finance' ? groupActiveClass : groupInactiveClass;
+    }
+
+    function hideAllViews() {
+        document.getElementById('listView').classList.add('hidden');
+        document.getElementById('pendingShipmentView').classList.add('hidden');
+        document.getElementById('shipmentOrderView').classList.add('hidden');
+        document.getElementById('detailView').classList.add('hidden');
+        document.getElementById('srmPrdDocView').classList.add('hidden');
+    }
+
+    function updateSrmPrdFloatingEntry(visible) {
+        const entry = document.getElementById('srm-prd-floating-entry');
+        if (!entry) return;
+
+        if (visible) {
+            entry.classList.remove('hidden');
+            entry.classList.add('flex');
+        } else {
+            entry.classList.add('hidden');
+            entry.classList.remove('flex');
+        }
+    }
+
+    function showPendingShipmentList() {
+        hideAllViews();
+        document.getElementById('pendingShipmentView').classList.remove('hidden');
+        document.getElementById('breadcrumb-parent').innerText = '发货管理';
+        document.getElementById('breadcrumb-current').innerText = '待发货列表';
+        document.title = '马上发商家系统 - 待发货列表';
+        setMenuGroupExpanded('delivery', true);
+        setActiveMenu('delivery');
+        updateSrmPrdFloatingEntry(true);
+    }
+
+    function showShipmentOrderList() {
+        hideAllViews();
+        document.getElementById('shipmentOrderView').classList.remove('hidden');
+        document.getElementById('breadcrumb-parent').innerText = '发货管理';
+        document.getElementById('breadcrumb-current').innerText = '发货单列表';
+        document.title = '马上发商家系统 - 发货单列表';
+        setMenuGroupExpanded('delivery', true);
+        setActiveMenu('shipment');
+        updateSrmPrdFloatingEntry(true);
+    }
+
+    function showSettlementList() {
+        hideAllViews();
+        document.getElementById('listView').classList.remove('hidden');
+        document.getElementById('breadcrumb-parent').innerText = '财务管理';
+        document.getElementById('breadcrumb-current').innerText = '结算单列表';
+        document.title = '马上发商家系统 - 结算单列表';
+        setMenuGroupExpanded('finance', true);
+        setActiveMenu('finance');
+        updateSrmPrdFloatingEntry(false);
+    }
+
+    function openSrmPrdDocPage() {
+        const pendingVisible = !document.getElementById('pendingShipmentView').classList.contains('hidden');
+        const shipmentVisible = !document.getElementById('shipmentOrderView').classList.contains('hidden');
+        if (pendingVisible) {
+            srmPrdReturnView = 'pendingShipmentView';
+        } else if (shipmentVisible) {
+            srmPrdReturnView = 'shipmentOrderView';
+        }
+
+        hideAllViews();
+        document.getElementById('srmPrdDocView').classList.remove('hidden');
+        document.getElementById('breadcrumb-parent').innerText = '发货管理';
+        document.getElementById('breadcrumb-current').innerText = 'PRD说明';
+        document.title = '马上发商家系统 - PRD说明';
+        setMenuGroupExpanded('delivery', true);
+        updateSrmPrdFloatingEntry(false);
+    }
+
+    function returnFromSrmPrdDoc() {
+        if (srmPrdReturnView === 'shipmentOrderView') {
+            showShipmentOrderList();
+            return;
+        }
+
+        showPendingShipmentList();
+    }
+
+    function downloadContract() {
+        const link = document.createElement('a');
+        link.href = '../采购订单.xlsx';
+        link.download = '采购订单.xlsx';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+
+    function getSelectedContractFileName() {
+        const fileInput = document.getElementById('contractFileInput');
+        if (fileInput.files && fileInput.files.length > 0) {
+            return fileInput.files[0].name;
+        }
+        if (fileInput.value) {
+            return fileInput.value.split('\\').pop();
+        }
+        return '';
+    }
+
+    function getSelectedContractFile() {
+        const fileInput = document.getElementById('contractFileInput');
+        if (fileInput.files && fileInput.files.length > 0) {
+            return fileInput.files[0];
+        }
+        return null;
+    }
+
+    function openContractUploadModal(orderNo) {
+        currentUploadContractOrderNo = orderNo;
+        document.getElementById('uploadContractOrderNo').innerText = orderNo;
+        document.getElementById('contractFileInput').value = '';
+        document.getElementById('contractUploadFileName').innerText = '未选择文件';
+        document.getElementById('contractUploadHint').innerText = '请选择需要上传的业务合同文件';
+        document.getElementById('contractUploadModal').classList.remove('hidden');
+        document.getElementById('contractUploadModal').classList.add('flex');
+    }
+
+    function closeContractUploadModal() {
+        document.getElementById('contractUploadModal').classList.add('hidden');
+        document.getElementById('contractUploadModal').classList.remove('flex');
+    }
+
+    function handleContractFileChange() {
+        const fileName = getSelectedContractFileName();
+        document.getElementById('contractUploadFileName').innerText = fileName || '未选择文件';
+        document.getElementById('contractUploadHint').innerText = fileName ? '文件已选择，请确认上传' : '请选择需要上传的业务合同文件';
+    }
+
+    function submitContractUpload() {
+        const selectedFile = getSelectedContractFile();
+        const fileName = selectedFile?.name || getSelectedContractFileName();
+        const hint = document.getElementById('contractUploadHint');
+
+        if (!fileName) {
+            hint.innerText = '请先选择合同文件';
+            return;
+        }
+
+        hint.innerText = `合同文件 ${fileName} 已关联到生产订单 ${currentUploadContractOrderNo}`;
+        markPendingShipmentContractUploaded(currentUploadContractOrderNo, fileName, selectedFile);
+    }
+
+    function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, char => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+        }[char]));
+    }
+
+    function getPendingShipmentRows() {
+        return Array.from(document.querySelectorAll('#pendingShipmentView [data-pending-shipment-row]'));
+    }
+
+    function findPendingShipmentRow(orderNo) {
+        return getPendingShipmentRows()
+            .find(row => row.dataset.productionOrderNo === orderNo) || null;
+    }
+
+    function renderPendingShipmentContractFileCell(row) {
+        const cell = row?.querySelector('[data-contract-file-cell]');
+        if (!cell) return;
+
+        const orderNo = row.dataset.productionOrderNo || '';
+        const fileName = row.dataset.contractFileName || '';
+        if (row.dataset.contractUploaded === 'true' && fileName) {
+            cell.innerHTML = `
+                <div class="leading-6">
+                    <div class="text-gray-700 truncate" title="${escapeHtml(fileName)}">${escapeHtml(fileName)}</div>
+                    <button onclick="downloadUploadedContract('${escapeHtml(orderNo)}')" class="text-[#1890ff] hover:underline">下载预览</button>
+                </div>
+            `;
+            return;
+        }
+
+        cell.innerHTML = '<span class="text-gray-400">未上传</span>';
+    }
+
+    function markPendingShipmentContractUploaded(orderNo, fileName, file = null) {
+        const row = findPendingShipmentRow(orderNo);
+        if (!row) return;
+        row.dataset.contractUploaded = 'true';
+        row.dataset.contractFileName = fileName;
+        if (file && typeof URL !== 'undefined' && URL.createObjectURL) {
+            const previousUrl = uploadedContractPreviewUrls.get(orderNo);
+            if (previousUrl && URL.revokeObjectURL) {
+                URL.revokeObjectURL(previousUrl);
+            }
+            const previewUrl = URL.createObjectURL(file);
+            uploadedContractPreviewUrls.set(orderNo, previewUrl);
+            row.dataset.contractPreviewUrl = previewUrl;
+        }
+        renderPendingShipmentContractFileCell(row);
+    }
+
+    function downloadUploadedContract(orderNo) {
+        const row = findPendingShipmentRow(orderNo);
+        const fileName = row?.dataset.contractFileName || `${orderNo}-业务合同.txt`;
+        const previewUrl = uploadedContractPreviewUrls.get(orderNo) || row?.dataset.contractPreviewUrl;
+        if (previewUrl) {
+            const link = document.createElement('a');
+            link.href = previewUrl;
+            link.download = fileName;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            return;
+        }
+
+        const contractContent = `上传合同预览\n生产订单号：${orderNo}\n合同文件：${fileName}\n此文件用于静态原型下载预览。`;
+        const blob = new Blob([contractContent], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    }
+
+    function getSelectedPendingShipmentRows() {
+        return getPendingShipmentRows()
+            .filter(row => row.querySelector('input[type="checkbox"]')?.checked);
+    }
+
+    function openPendingShipmentContractWarningModal(orderNos) {
+        const modal = document.getElementById('pendingShipmentContractWarningModal');
+        const orderList = document.getElementById('pendingShipmentContractWarningOrders');
+        if (!modal || !orderList) return;
+
+        orderList.innerHTML = orderNos
+            .map(orderNo => `<div>${escapeHtml(orderNo)}</div>`)
+            .join('');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    }
+
+    function closePendingShipmentContractWarningModal() {
+        const modal = document.getElementById('pendingShipmentContractWarningModal');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+
+    function handlePendingShipmentShip() {
+        const selectedRows = getSelectedPendingShipmentRows();
+        const missingContractOrderNos = selectedRows
+            .filter(row => row.dataset.contractUploaded !== 'true')
+            .map(row => row.dataset.productionOrderNo)
+            .filter(Boolean);
+
+        if (missingContractOrderNos.length > 0) {
+            openPendingShipmentContractWarningModal([...new Set(missingContractOrderNos)]);
+            return false;
+        }
+
+        return true;
+    }
+
+    // 控制列表与详情的切换
+    function showDetail(orderNo) {
+        // 隐藏列表，显示详情
+        hideAllViews();
+        document.getElementById('detailView').classList.remove('hidden');
+        
+        // 更新顶部面包屑
+        document.getElementById('breadcrumb-parent').innerText = '财务管理';
+        document.getElementById('breadcrumb-current').innerText = '结算单详情';
+        document.title = '马上发商家系统 - 结算单详情';
+        setActiveMenu('finance');
+        updateSrmPrdFloatingEntry(false);
+        
+        // 动态更新详情页内部的单号
+        document.getElementById('detail-order-no').innerText = orderNo;
+        document.querySelector('.detail-dynamic-no').innerText = orderNo;
+    }
+
+    function showList() {
+        showSettlementList();
+    }
+</script>
+</body>
+</html>
